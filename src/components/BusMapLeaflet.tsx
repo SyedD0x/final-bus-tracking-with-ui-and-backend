@@ -4,7 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { buses, CAMPUS, type Bus } from "@/lib/bus-data";
 import { useLiveBusesLocations } from "@/lib/realtime/useLiveBusesLocations";
-import { useMemo, useEffect, useState } from "react";
+import { useMemo, useEffect, useState, useRef } from "react";
 // Removed duplicate import of RoutePoint
 import { useMap, MapContainer, TileLayer, Marker, Popup, Circle, CircleMarker, Polyline } from "react-leaflet";
 
@@ -15,25 +15,57 @@ const statusColor: Record<Bus["status"], string> = {
   offline: "#6B7280",
 };
 
-// Auto-center updater for React Leaflet
-function MapUpdater({
-  center,
-  zoom,
+// Auto-bounds and auto-center updater to always show CAMPUS and track target locations
+function MapBoundsUpdater({
+  campus,
+  userPosition,
+  selectedBusPosition,
   gpsActive,
   followUser,
 }: {
-  center: [number, number] | null;
-  zoom?: number;
+  campus: [number, number];
+  userPosition: [number, number] | null;
+  selectedBusPosition: [number, number] | null;
   gpsActive?: boolean;
   followUser?: boolean;
 }) {
   const map = useMap();
+  const lastBoundsRef = useRef<string>("");
 
   useEffect(() => {
-    if (center && gpsActive && followUser) {
-      map.setView(center, zoom ?? map.getZoom());
+    const points: [number, number][] = [campus];
+
+    if (gpsActive && userPosition && followUser) {
+      points.push(userPosition);
     }
-  }, [center, zoom, map, gpsActive, followUser]);
+
+    if (selectedBusPosition) {
+      points.push(selectedBusPosition);
+    }
+
+    // Sort and stringify points to compare changes at a coarse level (~10 meters precision)
+    const pointsKey = points
+      .map(([lat, lng]) => `${lat.toFixed(4)},${lng.toFixed(4)}`)
+      .sort()
+      .join("|");
+
+    if (pointsKey === lastBoundsRef.current) {
+      return; // Skip if no significant change
+    }
+
+    lastBoundsRef.current = pointsKey;
+
+    if (points.length > 1) {
+      const bounds = L.latLngBounds(points);
+      map.fitBounds(bounds, {
+        padding: [60, 60],
+        maxZoom: 15,
+        animate: true,
+      });
+    } else {
+      map.setView(campus, 13);
+    }
+  }, [map, campus, userPosition, selectedBusPosition, gpsActive, followUser]);
 
   return null;
 }
@@ -182,6 +214,18 @@ export function BusMapLeaflet({
     return userLocation ? [userLocation.lat, userLocation.lng] : null;
   }, [userLocation]);
   const userAccuracy = userLocation?.accuracy;
+  const selectedBusPosition = useMemo<[number, number] | null>(() => {
+    if (!selectedId) return null;
+    const live = liveLocations.find((loc) => loc.bus_id === selectedId);
+    if (live && typeof live.latitude === "number" && typeof live.longitude === "number") {
+      return [live.latitude, live.longitude];
+    }
+    const stat = buses.find((b) => b.id === selectedId);
+    if (stat) {
+      return staticDrift(stat);
+    }
+    return null;
+  }, [selectedId, liveLocations, tick]);
   const userIcon = useMemo(() => makeUserIcon(), []);
 
   // State for routed path from user to campus
@@ -238,10 +282,14 @@ export function BusMapLeaflet({
         errorTileUrl="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' fill='%23f0f0f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='14' fill='%23999'%3EMap%3C/text%3E%3C/svg%3E"
       />
 
-      {/* Auto-recenter on user location when followUser is active */}
-      {userPosition && gpsActive && (
-        <MapUpdater center={userPosition} zoom={15} gpsActive={gpsActive} followUser={followUser} />
-      )}
+      {/* Auto-fit bounds to always include CAMPUS, user, and selected bus locations */}
+      <MapBoundsUpdater
+        campus={[CAMPUS.lat, CAMPUS.lng]}
+        userPosition={userPosition}
+        selectedBusPosition={selectedBusPosition}
+        gpsActive={gpsActive}
+        followUser={followUser}
+      />
 
       <Marker position={[CAMPUS.lat, CAMPUS.lng]} icon={campusIcon()}>
         <Popup>
