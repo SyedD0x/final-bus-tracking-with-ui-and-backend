@@ -1,5 +1,4 @@
 import { getRoute, type RoutePoint } from "@/lib/graphhopper";
-
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { buses, CAMPUS, type Bus } from "@/lib/bus-data";
