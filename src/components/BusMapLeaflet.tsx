@@ -257,16 +257,16 @@ export function BusMapLeaflet({
 
 
 
-      {/* GraphHopper Route (Styled like premium navigation path) */}
+      {/* GraphHopper Route (Styled like premium Google Maps blue line navigation path) */}
       {routePoints && routePoints.length > 0 && (
         <>
           <Polyline
             positions={routePoints.map((p) => [p.lat, p.lng])}
-            pathOptions={{ color: "#3B82F6", weight: 6, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
+            pathOptions={{ color: "#1557b0", weight: 10, opacity: 0.35, lineCap: "round", lineJoin: "round" }}
           />
           <Polyline
             positions={routePoints.map((p) => [p.lat, p.lng])}
-            pathOptions={{ color: "#93C5FD", weight: 2, opacity: 0.8, dashArray: "6 12", lineCap: "round" }}
+            pathOptions={{ color: "#1a73e8", weight: 6, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
           />
         </>
       )}
@@ -294,12 +294,18 @@ export function BusMapLeaflet({
           </Marker>
           {accuracyCircle}
 
-          {/* Render routed path from user to campus */}
+          {/* Render routed path from user to campus (Styled like Google Maps blue line) */}
           {userRoute && (
-            <Polyline
-              positions={userRoute}
-              pathOptions={{ color: "#3B82F6", weight: 5, dashArray: undefined }}
-            />
+            <>
+              <Polyline
+                positions={userRoute}
+                pathOptions={{ color: "#1557b0", weight: 10, opacity: 0.35, lineCap: "round", lineJoin: "round" }}
+              />
+              <Polyline
+                positions={userRoute}
+                pathOptions={{ color: "#1a73e8", weight: 6, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
+              />
+            </>
           )}
 
           {/* Distance label at midpoint of routed path */}
